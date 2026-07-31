@@ -1,10 +1,12 @@
 # ADE
 
-An agentic development environment for macOS. ADE is a local-first, single-user desktop app where you build a roster of persistent coding agents and work alongside them in the terminal. Every agent is a durable identity — its own name, photo, git repository, runtime CLI, and long-lived memory — not a throwaway chat session. You come back to the same agent tomorrow and it remembers what it learned today.
+> **This is a fork of [per-simmons/damon-ade](https://github.com/per-simmons/damon-ade)** that adds Windows support and a local-model runtime. Upstream is macOS-only. See [Platform support](#platform-support).
+
+An agentic development environment. ADE is a local-first, single-user desktop app where you build a roster of persistent coding agents and work alongside them in the terminal. Every agent is a durable identity — its own name, photo, git repository, runtime CLI, and long-lived memory — not a throwaway chat session. You come back to the same agent tomorrow and it remembers what it learned today.
 
 The interface is a two-level left rail. **Teams** group your work (a name and a square photo); inside each team live **Agents** (a name and a circular photo). Selecting an agent opens its workspace: a strip of **session** tabs, each a real terminal running the agent's coding CLI inside that agent's own git worktree. A **model bar** under the tabs lets you spawn a session on a different model without leaving the agent. On the right, the **Agent Files** panel shows the agent's memory growing as it works.
 
-ADE runs whatever CLI coding agents you already have installed. Claude Code, OpenAI's Codex, and OpenCode are first-class runtimes. The model bar can also launch sessions on Kimi K2.7, MiniMax M3, and GLM 5.2 through a single OpenRouter key you enter once, in-app. Nothing here is a hosted service — your code, your keys, and your agents' memory all stay on your machine.
+ADE runs whatever CLI coding agents you already have installed. Claude Code, OpenAI's Codex, and OpenCode are first-class runtimes. The model bar can also launch sessions on Kimi K2.7, MiniMax M3, and GLM 5.2 through a single OpenRouter key you enter once, in-app — or on a model running on your own hardware, via the **Local** runtime. Nothing here is a hosted service — your code, your keys, and your agents' memory all stay on your machine.
 
 ## Screenshots
 
@@ -12,20 +14,39 @@ ADE runs whatever CLI coding agents you already have installed. Claude Code, Ope
 <!-- TODO: agent workspace with session tabs + model bar -->
 <!-- TODO: Agent Files panel showing memory -->
 
+## Platform support
+
+| | macOS | Windows |
+| --- | --- | --- |
+| Run from source | ✅ | ✅ |
+| Packaged installer | ✅ (upstream DMG) | ⚠️ untested |
+
+**Windows** works from source on this fork. The port replaces the terminal-host
+daemon's Unix socket with a named pipe, rebuilds only `better-sqlite3` natively
+(every other native dep ships a prebuild, so no MSVC or Python is needed), and
+fixes a postinstall step that shelled out to a `.sh`. Verified: the app boots,
+the database migrates, the daemon authenticates over the pipe, agent hook
+wrappers are written, and the renderer loads.
+
+NSIS packaging has never been run, so there is no Windows installer yet — build
+from source.
+
+**Linux** is untested. Nothing in the port is Windows-specific enough to rule it
+out, but no one has tried it.
+
 ## Install
 
-### Download (recommended)
+### Download (macOS)
 
-Download the signed DMG from the [latest release](https://github.com/per-simmons/damon-ade/releases/latest), open it, and drag ADE to your Applications folder. macOS only.
+Download the signed DMG from [upstream's latest release](https://github.com/per-simmons/damon-ade/releases/latest), open it, and drag ADE to your Applications folder. Note that upstream releases do not include this fork's Windows port or Local runtime.
 
+### Build from source (macOS, Windows)
 
-### Build from source
-
-Requires [Bun](https://bun.sh) 1.0+.
+Requires [Bun](https://bun.sh) 1.0+. On Windows, run these from Git Bash.
 
 ```bash
-git clone https://github.com/per-simmons/damon-ade.git
-cd REPO
+git clone https://github.com/ryanyatwork-ctrl/damon-ade.git ade
+cd ade
 bun install
 cd apps/desktop
 bun run compile:app        # builds main + preload + renderer into dist/
@@ -34,11 +55,15 @@ bunx electron .            # launches the built app
 
 `compile:app` runs the full production build; `bunx electron .` then launches it directly. (Avoid `electron-vite preview` for a full run — it can exhaust memory.)
 
+If you move the repo after installing, delete `node_modules` and
+`apps/desktop/node_modules` and re-run `bun install` — Bun's junction-based
+`node_modules` stores absolute paths and breaks on a moved checkout.
+
 ## Prerequisites
 
 ADE orchestrates coding CLIs; it does not bundle them. You need:
 
-- **Git** — required. Each agent gets its own repository or worktree. Install Apple's command line tools with `xcode-select --install`.
+- **Git** — required. Each agent gets its own repository or worktree. On macOS, install Apple's command line tools with `xcode-select --install`. On Windows, install [Git for Windows](https://git-scm.com/downloads), which also provides the Git Bash shell the build steps assume.
 - **At least one agent CLI.** Claude Code is recommended, because it also powers the Kimi, MiniMax, and GLM sessions from the model bar (they run Claude Code pointed at OpenRouter):
 
   ```bash
@@ -54,6 +79,7 @@ ADE orchestrates coding CLIs; it does not bundle them. You need:
 
 - **Node.js** — only as the vehicle for installing the CLIs above via `npm`. ADE itself does not need a separate Node runtime.
 - **An OpenRouter API key** — only if you want the open-model sessions (Kimi K2.7, MiniMax M3, GLM 5.2). You enter it in-app the first time you launch one of those models; see the walkthrough. The Claude and OpenAI runtimes authenticate through their own CLIs (your Anthropic and ChatGPT/OpenAI logins) and need no key here.
+- **A local inference server** — only if you want the **Local** runtime. It needs an endpoint speaking the Anthropic Messages API; see [docs/local-models.md](docs/local-models.md).
 
 ## Walkthrough
 
@@ -73,9 +99,11 @@ ADE orchestrates coding CLIs; it does not bundle them. You need:
 
 **5. Sessions start automatically.** Opening an agent that has no sessions yet automatically spawns one — a terminal tab running the agent's runtime CLI in its worktree. That's the agent, live. Open more session tabs whenever you want parallel threads of work.
 
-**6. Switch models from the model bar.** Below the session tabs is a quiet row of model logos: **Claude** (the default), **OpenAI** (Codex on GPT-5.5), **Kimi K2.7**, **MiniMax M3**, and **GLM 5.2**. Click any logo to open a new session in the current agent's worktree running that model — the same code, a different model, no context switch.
+**6. Switch models from the model bar.** Below the session tabs is a quiet row of model logos: **Claude** (the default), **OpenAI** (Codex on GPT-5.5), **Kimi K2.7**, **MiniMax M3**, **GLM 5.2**, and **Local**. Click any logo to open a new session in the current agent's worktree running that model — the same code, a different model, no context switch.
 
-**7. Connect OpenRouter (first open model only).** The first time you click Kimi, MiniMax, or GLM, ADE asks for your OpenRouter API key (get one at [openrouter.ai/keys](https://openrouter.ai/keys)). Paste it and choose **Save & Launch**. The key is encrypted with the macOS keychain, stored locally, and injected only into the agent's terminal — it never leaves your machine and is never shown back to the app's UI. You enter it once; later open-model sessions launch straight away.
+**7. Connect OpenRouter (first open model only).** The first time you click Kimi, MiniMax, or GLM, ADE asks for your OpenRouter API key (get one at [openrouter.ai/keys](https://openrouter.ai/keys)). Paste it and choose **Save & Launch**. The key is encrypted with the OS keystore (Keychain on macOS, DPAPI on Windows), stored locally, and injected only into the agent's terminal — it never leaves your machine and is never shown back to the app's UI. You enter it once; later open-model sessions launch straight away.
+
+**7b. Or run a model on your own hardware.** The **Local** runtime needs no key. It launches Claude Code against an Anthropic-compatible endpoint on your machine (or your LAN) instead of `api.anthropic.com`, so those sessions cost nothing and do not consume your Anthropic usage limits. Point it at your server with a small JSON file — see [docs/local-models.md](docs/local-models.md). Caveat: this runtime is unit-tested but has not yet been exercised against a real inference server.
 
 **8. Watch the memory grow.** The **Agent Files** panel on the right lists the agent's memory surface, grouped into **Memory**, **Skills**, and **Worktree**. It starts nearly empty and fills in as the agent learns — its identity, your profile, its notes, and any skills it writes for itself. Click a file to open it in a viewer tab.
 
