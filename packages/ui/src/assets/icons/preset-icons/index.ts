@@ -9,6 +9,8 @@ import glmIcon from "./glm.svg";
 import glmWhiteIcon from "./glm-white.svg";
 import kimiIcon from "./kimi.svg";
 import kimiWhiteIcon from "./kimi-white.svg";
+import localIcon from "./local.svg";
+import localWhiteIcon from "./local-white.svg";
 import minimaxIcon from "./minimax.svg";
 import minimaxWhiteIcon from "./minimax-white.svg";
 import opencodeIcon from "./opencode.svg";
@@ -29,6 +31,7 @@ export const PRESET_ICONS: Record<string, PresetIconSet> = {
 	kimi: { light: kimiIcon, dark: kimiWhiteIcon },
 	minimax: { light: minimaxIcon, dark: minimaxWhiteIcon },
 	glm: { light: glmIcon, dark: glmWhiteIcon },
+	local: { light: localIcon, dark: localWhiteIcon },
 };
 
 export function getPresetIcon(
@@ -53,6 +56,8 @@ export {
 	glmWhiteIcon,
 	kimiIcon,
 	kimiWhiteIcon,
+	localIcon,
+	localWhiteIcon,
 	minimaxIcon,
 	minimaxWhiteIcon,
 	opencodeIcon,

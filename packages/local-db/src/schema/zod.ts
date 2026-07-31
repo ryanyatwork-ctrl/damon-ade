@@ -110,6 +110,7 @@ export const AGENT_RUNTIMES = [
 	"kimi",
 	"minimax",
 	"glm",
+	"local",
 ] as const;
 
 export const agentRuntimeSchema = z.enum(AGENT_RUNTIMES);

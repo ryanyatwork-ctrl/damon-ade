@@ -21,6 +21,10 @@ describe("agent-binaries", () => {
 		expect(RUNTIME_BINARY.glm).toBe("claude");
 	});
 
+	it("routes the local runtime through the claude CLI", () => {
+		expect(RUNTIME_BINARY.local).toBe("claude");
+	});
+
 	it("gives every checked binary a copy-pasteable command and URL", () => {
 		for (const binary of CHECKED_BINARIES) {
 			const info = BINARY_INSTALL[binary];

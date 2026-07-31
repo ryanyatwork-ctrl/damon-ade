@@ -8,6 +8,7 @@ export const AGENT_TYPES = [
 	"kimi",
 	"minimax",
 	"glm",
+	"local",
 ] as const;
 
 export type AgentType = (typeof AGENT_TYPES)[number];
@@ -22,6 +23,7 @@ export const AGENT_LABELS: Record<AgentType, string> = {
 	kimi: "Kimi K2.7",
 	minimax: "MiniMax M3",
 	glm: "GLM 5.2",
+	local: "Local",
 };
 
 export const AGENT_PRESET_COMMANDS: Record<AgentType, string[]> = {
@@ -36,6 +38,12 @@ export const AGENT_PRESET_COMMANDS: Record<AgentType, string[]> = {
 	kimi: ['ANTHROPIC_BASE_URL="https://openrouter.ai/api" ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY" ANTHROPIC_API_KEY="" claude --model moonshotai/kimi-k2.7-code --dangerously-skip-permissions'],
 	minimax: ['ANTHROPIC_BASE_URL="https://openrouter.ai/api" ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY" ANTHROPIC_API_KEY="" claude --model minimax/minimax-m3 --dangerously-skip-permissions'],
 	glm: ['ANTHROPIC_BASE_URL="https://openrouter.ai/api" ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY" ANTHROPIC_API_KEY="" claude --model z-ai/glm-5.2 --dangerously-skip-permissions'],
+	// The local runtime carries no inline env: ANTHROPIC_BASE_URL / _AUTH_TOKEN /
+	// ANTHROPIC_MODEL are injected by buildTerminalEnv from the local-model config
+	// (see apps/desktop/src/main/lib/local-model.ts). Keeping them out of the
+	// command string is what makes this runtime work under cmd.exe / PowerShell,
+	// where the `VAR="x" cmd` prefix form used above is a syntax error.
+	local: ["claude --dangerously-skip-permissions"],
 };
 
 export const AGENT_PRESET_DESCRIPTIONS: Record<AgentType, string> = {
@@ -48,6 +56,7 @@ export const AGENT_PRESET_DESCRIPTIONS: Record<AgentType, string> = {
 	kimi: "Kimi K2.7 via Claude Code + OpenRouter",
 	minimax: "MiniMax M3 via Claude Code + OpenRouter",
 	glm: "GLM 5.2 via Claude Code + OpenRouter",
+	local: "Local model via Claude Code + a local Anthropic-compatible endpoint",
 };
 
 export interface TaskInput {
@@ -133,6 +142,8 @@ const AGENT_COMMANDS: Record<
 		buildHeredoc(prompt, delimiter, 'ANTHROPIC_BASE_URL="https://openrouter.ai/api" ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY" ANTHROPIC_API_KEY="" claude --model minimax/minimax-m3 --dangerously-skip-permissions'),
 	glm: (prompt, delimiter) =>
 		buildHeredoc(prompt, delimiter, 'ANTHROPIC_BASE_URL="https://openrouter.ai/api" ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY" ANTHROPIC_API_KEY="" claude --model z-ai/glm-5.2 --dangerously-skip-permissions'),
+	local: (prompt, delimiter) =>
+		buildHeredoc(prompt, delimiter, "claude --dangerously-skip-permissions"),
 };
 
 export function buildAgentPromptCommand({

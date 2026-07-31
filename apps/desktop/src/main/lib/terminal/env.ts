@@ -7,6 +7,7 @@ import defaultShell from "default-shell";
 import { env } from "shared/env.shared";
 import { getAgentCodexHome } from "../agent-home";
 import { getShellEnv } from "../agent-setup/shell-wrappers";
+import { getLocalModelConfig } from "../local-model";
 
 const MACOS_SYSTEM_CERT_FILE = "/etc/ssl/cert.pem";
 let cachedUtf8Locale: string | null = null;
@@ -284,6 +285,14 @@ const ALLOWED_ENV_VARS = new Set([
 	// (see provider-keys.ts). Like CODEX_HOME, it must survive the terminal-host's
 	// buildSafeEnv re-filter to reach the OpenRouter-routed CLI (kimi/minimax/glm).
 	"OPENROUTER_API_KEY",
+
+	// Claude Code endpoint overrides that buildTerminalEnv injects for the `local`
+	// runtime. Allowlisted so they survive the terminal-host's buildSafeEnv
+	// re-filter; buildTerminalEnv strips any inherited values first (see
+	// ANTHROPIC_OVERRIDE_VARS), so these only ever carry ADE-set values.
+	"ANTHROPIC_BASE_URL",
+	"ANTHROPIC_AUTH_TOKEN",
+	"ANTHROPIC_MODEL",
 ]);
 
 /**
@@ -412,6 +421,33 @@ function linkSharedCodexAuth(codexHome: string): void {
 	}
 }
 
+/**
+ * Claude Code endpoint overrides that ADE owns outright. Never inherited from
+ * the surrounding environment — see the deleteVars call in buildTerminalEnv.
+ */
+const ANTHROPIC_OVERRIDE_VARS = [
+	"ANTHROPIC_BASE_URL",
+	"ANTHROPIC_AUTH_TOKEN",
+	"ANTHROPIC_MODEL",
+	"ANTHROPIC_API_KEY",
+] as const;
+
+/**
+ * Delete the given variables from `env`, matching case-insensitively on Windows
+ * where the inherited copy may be spelled differently ("Path" vs "PATH").
+ */
+function deleteVars(
+	env: Record<string, string>,
+	names: readonly string[],
+): void {
+	const targets = new Set(names.map((n) => n.toUpperCase()));
+	for (const key of Object.keys(env)) {
+		if (targets.has(key.toUpperCase())) {
+			delete env[key];
+		}
+	}
+}
+
 export function buildTerminalEnv(params: {
 	shell: string;
 	paneId: string;
@@ -471,6 +507,12 @@ export function buildTerminalEnv(params: {
 
 	delete terminalEnv.GOOGLE_API_KEY;
 
+	// The three endpoint overrides are ADE-owned: a value inherited from the
+	// user's environment would silently redirect EVERY claude session (including
+	// the plain `claude` runtime) at some other endpoint. Strip them here and let
+	// the runtime blocks below set them back when they apply.
+	deleteVars(terminalEnv, ANTHROPIC_OVERRIDE_VARS);
+
 	// Inject the stored OpenRouter key so the OpenRouter-routed runtimes
 	// (kimi/minimax/glm) authenticate without depending on the user's shell rc.
 	// No key stored -> leave it unset so any shell rc fallback still applies.
@@ -483,6 +525,17 @@ export function buildTerminalEnv(params: {
 		} catch {
 			// Never block terminal creation on key retrieval.
 		}
+	}
+
+	// Point the `local` runtime's claude CLI at the user's own inference server.
+	// Injected here rather than inlined in AGENT_PRESET_COMMANDS.local so the
+	// runtime works under cmd.exe / PowerShell, where the POSIX `VAR="x" cmd`
+	// prefix used by the OpenRouter presets is a syntax error.
+	if (runtime === "local") {
+		const localModel = getLocalModelConfig();
+		terminalEnv.ANTHROPIC_BASE_URL = localModel.baseUrl;
+		terminalEnv.ANTHROPIC_AUTH_TOKEN = localModel.authToken;
+		terminalEnv.ANTHROPIC_MODEL = localModel.model;
 	}
 
 	// Codex isolates its config + generated AGENTS.md under a per-agent CODEX_HOME.

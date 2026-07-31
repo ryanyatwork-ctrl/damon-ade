@@ -1,3 +1,4 @@
+import { sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
 	buildSafeEnv,
@@ -742,7 +743,9 @@ describe("env", () => {
 				const result = buildTerminalEnv({ ...baseParams, runtime: "codex" });
 				const expected = getAgentCodexHome(baseParams.workspaceId);
 				expect(result.CODEX_HOME).toBe(expected);
-				expect(result.CODEX_HOME).toContain("/.codex");
+				// Separator-agnostic: the path is built with node:path, so it is
+				// backslash-delimited on Windows.
+				expect(result.CODEX_HOME).toContain(`${sep}.codex`);
 				// The terminal-host daemon re-applies buildSafeEnv before the pty
 				// spawn; CODEX_HOME must survive it to reach the codex process.
 				expect(buildSafeEnv(result).CODEX_HOME).toBe(expected);
@@ -782,6 +785,57 @@ describe("env", () => {
 				const result = buildTerminalEnv(baseParams);
 				expect(result.OPENROUTER_API_KEY).toBeUndefined();
 				expect(result.SUPERSET_PANE_ID).toBe(baseParams.paneId);
+			});
+		});
+
+		describe("local runtime endpoint overrides", () => {
+			const AMBIENT = {
+				ANTHROPIC_BASE_URL: "https://someone-elses-proxy.example",
+				ANTHROPIC_AUTH_TOKEN: "inherited-token",
+				ANTHROPIC_MODEL: "inherited-model",
+				ANTHROPIC_API_KEY: "sk-ant-inherited",
+			};
+
+			beforeEach(() => {
+				Object.assign(process.env, AMBIENT);
+			});
+
+			afterEach(() => {
+				for (const key of Object.keys(AMBIENT)) {
+					delete process.env[key];
+				}
+			});
+
+			it("points the claude CLI at the configured local endpoint and survives the buildSafeEnv re-filter", async () => {
+				const { getLocalModelConfig } = await import("../local-model");
+				const config = getLocalModelConfig();
+
+				const result = buildTerminalEnv({ ...baseParams, runtime: "local" });
+				expect(result.ANTHROPIC_BASE_URL).toBe(config.baseUrl);
+				expect(result.ANTHROPIC_AUTH_TOKEN).toBe(config.authToken);
+				expect(result.ANTHROPIC_MODEL).toBe(config.model);
+
+				// terminal-host re-applies buildSafeEnv before the pty spawn; all three
+				// must survive it to reach the claude process.
+				const refiltered = buildSafeEnv(result);
+				expect(refiltered.ANTHROPIC_BASE_URL).toBe(config.baseUrl);
+				expect(refiltered.ANTHROPIC_AUTH_TOKEN).toBe(config.authToken);
+				expect(refiltered.ANTHROPIC_MODEL).toBe(config.model);
+			});
+
+			it("never inherits the endpoint overrides from the surrounding environment", () => {
+				// A stray ANTHROPIC_BASE_URL in the user's shell must not silently
+				// redirect a normal claude session at some other endpoint.
+				const result = buildTerminalEnv({ ...baseParams, runtime: "claude" });
+				expect(result.ANTHROPIC_BASE_URL).toBeUndefined();
+				expect(result.ANTHROPIC_AUTH_TOKEN).toBeUndefined();
+				expect(result.ANTHROPIC_MODEL).toBeUndefined();
+				expect(result.ANTHROPIC_API_KEY).toBeUndefined();
+			});
+
+			it("does not leak an inherited ANTHROPIC_API_KEY into a local session", () => {
+				const result = buildTerminalEnv({ ...baseParams, runtime: "local" });
+				expect(result.ANTHROPIC_API_KEY).toBeUndefined();
 			});
 		});
 	});

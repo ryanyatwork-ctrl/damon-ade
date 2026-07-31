@@ -7,6 +7,10 @@
  *
  * The OpenRouter-proxied runtimes (kimi, minimax, glm) require a bring-your-own
  * OpenRouter key before they can launch.
+ *
+ * The `local` runtime needs no key — it points the claude CLI at an
+ * Anthropic-compatible endpoint on this machine, configured in
+ * ~/.ade/local-model.json (see main/lib/local-model.ts).
  */
 import type { AgentRuntime } from "@superset/local-db";
 
@@ -54,5 +58,11 @@ export const MODEL_BAR_MODELS: ModelDescriptor[] = [
 		iconName: "glm",
 		label: "GLM 5.2",
 		needsOpenRouterKey: true,
+	},
+	{
+		runtime: "local",
+		iconName: "local",
+		label: "Local",
+		needsOpenRouterKey: false,
 	},
 ];

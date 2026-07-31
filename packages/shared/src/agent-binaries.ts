@@ -25,6 +25,9 @@ export const RUNTIME_BINARY: Record<AgentType, AgentBinary> = {
 	kimi: "claude",
 	minimax: "claude",
 	glm: "claude",
+	// Local models are also driven by the claude CLI, pointed at a local
+	// Anthropic-compatible endpoint instead of api.anthropic.com.
+	local: "claude",
 };
 
 export interface BinaryInstallInfo {
