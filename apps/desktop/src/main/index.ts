@@ -23,6 +23,7 @@ import { SUPERSET_HOME_DIR } from "./lib/app-environment";
 import { initAppState } from "./lib/app-state";
 import { startAppStateWatcher } from "./lib/app-state/watcher";
 import { setupAutoUpdater } from "./lib/auto-updater";
+import { ensureBellevilleAgentProfiles } from "./lib/belleville-agent-profiles";
 import { setWorkspaceDockIcon } from "./lib/dock-icon";
 import { loadWebviewBrowserExtension } from "./lib/extensions";
 import { localDb } from "./lib/local-db";
@@ -262,7 +263,8 @@ if (!gotTheLock) {
 			// superset-icon://<namespace>/<id> — namespace is the URL host
 			// ("projects" for Category photos, "workspaces" for Agent avatars).
 			const url = new URL(request.url);
-			const namespace = url.hostname === "workspaces" ? "workspaces" : "projects";
+			const namespace =
+				url.hostname === "workspaces" ? "workspaces" : "projects";
 			const id = url.pathname.replace(/^\//, "");
 			const iconPath = getIconPath(namespace, id);
 			if (!iconPath) {
@@ -311,6 +313,7 @@ if (!gotTheLock) {
 		// brick window creation. Runs on a macrotask so it can't block this tick.
 		setTimeout(() => {
 			try {
+				ensureBellevilleAgentProfiles();
 				backfillAgentMemory();
 			} catch (error) {
 				console.error("[main] Memory backfill failed:", error);

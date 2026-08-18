@@ -1,10 +1,14 @@
+import type { AgentRuntime, TerminalPreset } from "@superset/local-db";
 import {
 	AGENT_LABELS,
 	AGENT_PRESET_COMMANDS,
 } from "@superset/shared/agent-command";
-import type { AgentRuntime, TerminalPreset } from "@superset/local-db";
 import { useCallback } from "react";
+import { getBellevilleAgentProfile } from "../../../shared/belleville-agent-profiles";
 import { useTabsWithPresets } from "./useTabsWithPresets";
+
+const BELLEVILLE_LAUNCHER =
+	"D:\\Projects\\ade\\apps\\desktop\\scripts\\start-belleville-agent.ps1";
 
 /** Minimal shape needed to spawn an agent's runtime CLI session. */
 export interface AgentSessionWorkspace {
@@ -34,11 +38,19 @@ export function useAgentSession() {
 				return addTab(id, { initialCwd: cwd });
 			}
 
+			const belleVilleProfile = getBellevilleAgentProfile(id);
+			const useBellevilleLauncher =
+				belleVilleProfile?.runtime === runtime &&
+				(runtime === "claude" || runtime === "codex" || runtime === "gemini");
 			const preset: TerminalPreset = {
 				id: `agent-${runtime}`,
 				name: AGENT_LABELS[runtime] ?? runtime,
 				cwd: worktreePath ?? "",
-				commands: AGENT_PRESET_COMMANDS[runtime],
+				commands: useBellevilleLauncher
+					? [
+							`powershell -NoProfile -ExecutionPolicy Bypass -File "${BELLEVILLE_LAUNCHER}" -Runtime ${runtime}`,
+						]
+					: AGENT_PRESET_COMMANDS[runtime],
 				executionMode: "new-tab",
 			};
 

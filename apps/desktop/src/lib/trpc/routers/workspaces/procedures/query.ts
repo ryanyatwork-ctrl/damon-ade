@@ -232,11 +232,14 @@ export const createQueryProcedures = () => {
 		}),
 
 		getAllGrouped: publicProcedure.query(() => {
+			console.log("[getAllGrouped] Procedure called.");
 			const activeProjects = localDb
 				.select()
 				.from(projects)
 				.where(isNotNull(projects.tabOrder))
 				.all();
+			console.log("[getAllGrouped] activeProjects count:", activeProjects.length);
+			console.log("[getAllGrouped] activeProjects data:", JSON.stringify(activeProjects));
 
 			const allWorktrees = localDb.select().from(worktrees).all();
 			const worktreePathMap: WorktreePathMap = new Map(
